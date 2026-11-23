@@ -1,6 +1,11 @@
+import json
+import subprocess
+import textwrap
+from pathlib import Path
 import numpy as np
 from PIL import Image
 
+# Compatibility patch for Manim 0.21.0 + Pillow >= 11.0.0
 _orig_fromarray = Image.fromarray
 def _patched_fromarray(obj, mode=None):
     if mode == "RGBA" and isinstance(obj, np.ndarray) and obj.ndim == 2:
@@ -8,10 +13,6 @@ def _patched_fromarray(obj, mode=None):
     return _orig_fromarray(obj, mode=mode)
 Image.fromarray = _patched_fromarray
 
-import json
-import subprocess
-import textwrap
-from pathlib import Path
 from manim import *
 from manim_slides import Slide
 
@@ -21,16 +22,16 @@ QUESTIONS_FILE = "questions.json"
 # 1. BRANDING & THEME CONFIGURATION
 # ==========================================
 THEME = {
-    "bg_color": "#121629",               # Fallback color if bg_image isn't found
-    "bg_image": "assets/background.jpg", # Full-screen background image (optional)
-    "bg_opacity": 0.35,                  # Dim background so white text stays readable
-    "logo_left": "assets/pub_logo.png",  # Top-left corner logo (optional)
-    "logo_right": "assets/sponsor_logo.png", # Top-right corner logo (optional)
-    "logo_height": 0.75,                 # Height in Manim units (screen is 8 units tall)
-    "logo_margin": 0.35,                 # Distance from screen edges
-    "accent_color": "#eebbc3",
-    "text_color": "#fffffe",
-    "muted_color": "#b8c1ec",
+    "bg_color": "#f3f9fc",
+    "bg_image": "assets/background.jpg",
+    "bg_opacity": 1.0,
+    "logo_left": "assets/pub_logo.png",
+    "logo_right": "assets/sponsor_logo.png",
+    "logo_height": 0.75,
+    "logo_margin": 0.35,
+    "accent_color": "#8c2d19",
+    "text_color": "#1f2421",
+    "muted_color": "#5c6760",
 }
 
 
@@ -39,7 +40,12 @@ def load_quiz_data(filepath=QUESTIONS_FILE):
     if not path.exists():
         raise FileNotFoundError(f"Could not find {filepath}. Make sure it is in the same directory.")
     with path.open("r", encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    return {
+        "title": data.get("title", "PUB QUIZ NIGHT"),
+        "subtitle": data.get("subtitle", "Grab a pen and team sheet!"),
+        "rounds": data.get("rounds", []),
+    }
 
 
 def make_wrapped_paragraph(
@@ -73,12 +79,12 @@ def make_wrapped_paragraph(
 
 
 class PubQuiz(Slide):
+    skip_reversing = True
     def setup_branding(self):
         """Creates persistent background image and corner logos across all slides."""
         self.camera.background_color = ManimColor(THEME["bg_color"])
         branding_elements = []
 
-        # 1. Custom Background Image
         bg_path = Path(THEME["bg_image"])
         if THEME["bg_image"] and bg_path.exists():
             bg = ImageMobject(str(bg_path))
@@ -90,7 +96,6 @@ class PubQuiz(Slide):
             bg.set_z_index(-10)
             branding_elements.append(bg)
 
-        # 2. Top-Left Logo
         left_path = Path(THEME["logo_left"])
         if THEME["logo_left"] and left_path.exists():
             logo_l = ImageMobject(str(left_path))
@@ -99,7 +104,6 @@ class PubQuiz(Slide):
             logo_l.set_z_index(10)
             branding_elements.append(logo_l)
 
-        # 3. Top-Right Logo
         right_path = Path(THEME["logo_right"])
         if THEME["logo_right"] and right_path.exists():
             logo_r = ImageMobject(str(right_path))
@@ -112,22 +116,36 @@ class PubQuiz(Slide):
 
     def construct(self):
         branding = self.setup_branding()
-        quiz_rounds = load_quiz_data()
+        quiz_data = load_quiz_data()
 
-        # Title Slide (fade branding in alongside the title so Cairo handles the ImageMobjects cleanly)
-        title = Text("PUB QUIZ NIGHT", font_size=72, color=THEME["accent_color"], weight=BOLD)
-        subtitle = Text("Grab a pen and team sheet!", font_size=32, color=THEME["muted_color"])
-        subtitle.next_to(title, DOWN, buff=0.5)
+        # Title Slide (pulled from questions.json)
+        title = make_wrapped_paragraph(
+            quiz_data["title"],
+            wrap_width=24,
+            max_screen_width=11.0,
+            font_size=72,
+            color=THEME["accent_color"],
+            weight=BOLD,
+        )
+        subtitle = make_wrapped_paragraph(
+            quiz_data["subtitle"],
+            wrap_width=46,
+            max_screen_width=11.0,
+            font_size=32,
+            color=THEME["muted_color"],
+        )
+
+        title_group = VGroup(title, subtitle).arrange(DOWN, buff=0.5).move_to(ORIGIN)
 
         intro_anims = [FadeIn(title, shift=UP), FadeIn(subtitle)]
         intro_anims.extend(FadeIn(item) for item in branding)
 
         self.play(*intro_anims)
         self.next_slide()
-        self.play(FadeOut(title), FadeOut(subtitle))
+        self.play(FadeOut(title_group))
 
         # Loop through each round from JSON
-        for round_data in quiz_rounds:
+        for round_data in quiz_data["rounds"]:
             self.run_round(round_data)
 
     def run_round(self, round_data):
@@ -169,7 +187,6 @@ class PubQuiz(Slide):
         q_type = item.get("type", "text")
         media_path = item.get("media", "")
 
-        # Extra top buffer (1.35) leaves clean breathing room for top corner logos
         if q_type == "text":
             q_text = make_wrapped_paragraph(
                 item["q"],
@@ -182,7 +199,7 @@ class PubQuiz(Slide):
             q_text = make_wrapped_paragraph(
                 item["q"],
                 wrap_width=50,
-                max_screen_width=10.5,  # Narrower width so top lines never touch corner logos
+                max_screen_width=10.5,
                 font_size=36,
                 color=THEME["text_color"],
             )
@@ -190,7 +207,6 @@ class PubQuiz(Slide):
 
         elements = [q_text]
 
-        # Image Questions
         if q_type == "image" and media_path and Path(media_path).exists():
             img = ImageMobject(media_path)
             available_height = max(2.4, 5.8 - q_text.height)
@@ -200,7 +216,6 @@ class PubQuiz(Slide):
             img.next_to(q_text, DOWN, buff=0.45)
             elements.append(img)
 
-        # Audio / Video Placeholder
         elif q_type in ("audio", "video"):
             badge = Text(
                 f"▶ Play {q_type.upper()} clip below",
@@ -243,7 +258,7 @@ class PubQuiz(Slide):
             height=box_height,
             color=THEME["accent_color"],
             fill_color=THEME["bg_color"],
-            fill_opacity=0.75,  # Slightly darker fill so answers pop over background images
+            fill_opacity=0.85,
         )
         ans_text.move_to(ans_box.get_center())
 
@@ -274,43 +289,101 @@ def get_media_slide_map(quiz_rounds):
 
     return media_map
 
-
 def build_html_with_media(html_file="pub_quiz.html"):
-    quiz_rounds = load_quiz_data()
+    quiz_data = load_quiz_data()
 
     # 1. Render Manim Slides
     subprocess.run(["manim-slides", "render", __file__, "PubQuiz"], check=True)
-
     # 2. Convert to Reveal.js HTML
     subprocess.run(["manim-slides", "convert", "PubQuiz", html_file], check=True)
 
-    # 3. Inject HTML5 audio/video elements onto exact slide indices
+    # 3. Read generated HTML and inspect actual <section> count
     html_path = Path(html_file)
     content = html_path.read_text(encoding="utf-8")
-    media_map = get_media_slide_map(quiz_rounds)
 
-    sections = content.split("<section")
-    for slide_idx, item in media_map.items():
-        section_pos = slide_idx + 1  # Account for split offset
-        if section_pos < len(sections):
-            if item["type"] == "audio":
-                player = (
-                    f'<audio controls style="position:absolute; bottom:80px; left:50%; '
-                    f'transform:translateX(-50%); z-index:99; width:450px;">'
-                    f'<source src="{item["media"]}" type="audio/mpeg"></audio>'
-                )
-            else:
-                player = (
-                    f'<video controls width="640" style="position:absolute; bottom:50px; left:50%; '
-                    f'transform:translateX(-50%); z-index:99; border-radius:12px;">'
-                    f'<source src="{item["media"]}" type="video/mp4"></video>'
-                )
-            sections[section_pos] = sections[section_pos].replace("</section>", f"{player}</section>", 1)
+    # Collect all media questions in order
+    media_questions = [
+        item
+        for round_data in quiz_data["rounds"]
+        for item in round_data["questions"]
+        if item.get("type") in ("audio", "video") and item.get("media")
+    ]
 
-    html_path.write_text("<section".join(sections), encoding="utf-8")
-    print(f"Build complete! Open {html_file} in your browser.")
+    # Map logical slide numbers (0-based) to media items
+    slide_idx = 1  # 0 = Title slide
+    logical_media_map = {}
+    for round_data in quiz_data["rounds"]:
+        slide_idx += 1  # Round intro
+        for item in round_data["questions"]:
+            if item.get("type") in ("audio", "video") and item.get("media"):
+                logical_media_map[slide_idx] = item
+            slide_idx += 1
+        slide_idx += 1  # Intermission
+        slide_idx += len(round_data["questions"])  # Answers
+
+    # Count actual leaf <section> slides in Reveal.js HTML
+    # (manim-slides generates 1 <section data-background-video=...> per next_slide())
+    import re
+    sections = list(re.finditer(r"<section\b[^>]*>", content))
+    total_html_slides = len(sections)
+    total_logical_slides = slide_idx
+
+    # Calculate multiplier (1 if skip_reversing worked cleanly, 2 if forward+reverse sections exist)
+    step = max(1, round(total_html_slides / max(1, total_logical_slides)))
+
+    js_media_map = {}
+    for logical_idx, item in logical_media_map.items():
+        actual_idx = logical_idx * step
+        js_media_map[actual_idx] = {
+            "type": item["type"],
+            "media": item["media"],
+        }
+
+    # Inject a floating overlay outside .slides controlled by Reveal.on('slidechanged')
+    overlay_code = f"""
+    <div id="quiz-media-overlay" style="display:none; position:fixed; bottom:45px; left:50%; transform:translateX(-50%); z-index:99999; text-align:center;"></div>
+    <script>
+      (function() {{
+        const mediaMap = {json.dumps(js_media_map)};
+        const overlay = document.getElementById('quiz-media-overlay');
+
+        function updateMediaOverlay(slideIndex) {{
+          overlay.innerHTML = '';
+          const item = mediaMap[slideIndex];
+          if (!item) {{
+            overlay.style.display = 'none';
+            return;
+          }}
+          overlay.style.display = 'block';
+          if (item.type === 'audio') {{
+            overlay.innerHTML = `<audio controls preload="auto" style="width:480px; border-radius:30px; box-shadow:0 8px 25px rgba(0,0,0,0.5);">
+              <source src="${{item.media}}" type="audio/mpeg">
+            </audio>`;
+          }} else if (item.type === 'video') {{
+            overlay.innerHTML = `<video controls playsinline preload="auto" style="width:680px; max-height:420px; border-radius:12px; background:#000; box-shadow:0 10px 35px rgba(0,0,0,0.7);">
+              <source src="${{item.media}}" type="video/mp4">
+            </video>`;
+          }}
+        }}
+
+        function initOverlay() {{
+          if (typeof Reveal !== 'undefined' && Reveal.isReady()) {{
+            updateMediaOverlay(Reveal.getIndices().h);
+            Reveal.on('slidechanged', event => updateMediaOverlay(event.indexh));
+          }} else {{
+            setTimeout(initOverlay, 100);
+          }}
+        }}
+        initOverlay();
+      }})();
+    </script>
+    """
+
+    content = content.replace("</body>", f"{overlay_code}\n</body>", 1)
+    html_path.write_text(content, encoding="utf-8")
+    print(f"Build complete! Mapped {len(js_media_map)} media slides (step={step}). Open {html_file} in your browser.")
+
 
 
 if __name__ == "__main__":
     build_html_with_media()
-
