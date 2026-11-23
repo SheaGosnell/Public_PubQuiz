@@ -48,7 +48,7 @@ def make_wrapped_paragraph(
 
 class PubQuiz(Slide):
     def construct(self):
-        self.camera.background_color = "#121629"
+        self.camera.background_color = ManimColor("#121629")
         quiz_rounds = load_quiz_data()
 
         # Title Slide
