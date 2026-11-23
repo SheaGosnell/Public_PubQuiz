@@ -1,3 +1,13 @@
+import numpy as np
+from PIL import Image
+
+_orig_fromarray = Image.fromarray
+def _patched_fromarray(obj, mode=None):
+    if mode == "RGBA" and isinstance(obj, np.ndarray) and obj.ndim == 2:
+        obj = np.zeros((*obj.shape, 4), dtype=np.uint8)
+    return _orig_fromarray(obj, mode=mode)
+Image.fromarray = _patched_fromarray
+
 import json
 import subprocess
 import textwrap
@@ -6,6 +16,22 @@ from manim import *
 from manim_slides import Slide
 
 QUESTIONS_FILE = "questions.json"
+
+# ==========================================
+# 1. BRANDING & THEME CONFIGURATION
+# ==========================================
+THEME = {
+    "bg_color": "#121629",               # Fallback color if bg_image isn't found
+    "bg_image": "assets/background.jpg", # Full-screen background image (optional)
+    "bg_opacity": 0.35,                  # Dim background so white text stays readable
+    "logo_left": "assets/pub_logo.png",  # Top-left corner logo (optional)
+    "logo_right": "assets/sponsor_logo.png", # Top-right corner logo (optional)
+    "logo_height": 0.75,                 # Height in Manim units (screen is 8 units tall)
+    "logo_margin": 0.35,                 # Distance from screen edges
+    "accent_color": "#eebbc3",
+    "text_color": "#fffffe",
+    "muted_color": "#b8c1ec",
+}
 
 
 def load_quiz_data(filepath=QUESTIONS_FILE):
@@ -21,7 +47,7 @@ def make_wrapped_paragraph(
     wrap_width=52,
     max_screen_width=12.2,
     font_size=38,
-    color="#fffffe",
+    color=THEME["text_color"],
     weight=NORMAL,
     line_spacing=1.25,
 ):
@@ -47,16 +73,56 @@ def make_wrapped_paragraph(
 
 
 class PubQuiz(Slide):
+    def setup_branding(self):
+        """Creates persistent background image and corner logos across all slides."""
+        self.camera.background_color = ManimColor(THEME["bg_color"])
+        branding_elements = []
+
+        # 1. Custom Background Image
+        bg_path = Path(THEME["bg_image"])
+        if THEME["bg_image"] and bg_path.exists():
+            bg = ImageMobject(str(bg_path))
+            scale_x = config.frame_width / bg.width
+            scale_y = config.frame_height / bg.height
+            bg.scale(max(scale_x, scale_y))
+            bg.move_to(ORIGIN)
+            bg.set_opacity(THEME["bg_opacity"])
+            bg.set_z_index(-10)
+            branding_elements.append(bg)
+
+        # 2. Top-Left Logo
+        left_path = Path(THEME["logo_left"])
+        if THEME["logo_left"] and left_path.exists():
+            logo_l = ImageMobject(str(left_path))
+            logo_l.scale_to_fit_height(THEME["logo_height"])
+            logo_l.to_corner(UL, buff=THEME["logo_margin"])
+            logo_l.set_z_index(10)
+            branding_elements.append(logo_l)
+
+        # 3. Top-Right Logo
+        right_path = Path(THEME["logo_right"])
+        if THEME["logo_right"] and right_path.exists():
+            logo_r = ImageMobject(str(right_path))
+            logo_r.scale_to_fit_height(THEME["logo_height"])
+            logo_r.to_corner(UR, buff=THEME["logo_margin"])
+            logo_r.set_z_index(10)
+            branding_elements.append(logo_r)
+
+        return branding_elements
+
     def construct(self):
-        self.camera.background_color = ManimColor("#121629")
+        branding = self.setup_branding()
         quiz_rounds = load_quiz_data()
 
-        # Title Slide
-        title = Text("PUB QUIZ NIGHT", font_size=72, color="#eebbc3", weight=BOLD)
-        subtitle = Text("Grab a pen and team sheet!", font_size=32, color="#b8c1ec")
+        # Title Slide (fade branding in alongside the title so Cairo handles the ImageMobjects cleanly)
+        title = Text("PUB QUIZ NIGHT", font_size=72, color=THEME["accent_color"], weight=BOLD)
+        subtitle = Text("Grab a pen and team sheet!", font_size=32, color=THEME["muted_color"])
         subtitle.next_to(title, DOWN, buff=0.5)
 
-        self.play(FadeIn(title, shift=UP), FadeIn(subtitle))
+        intro_anims = [FadeIn(title, shift=UP), FadeIn(subtitle)]
+        intro_anims.extend(FadeIn(item) for item in branding)
+
+        self.play(*intro_anims)
         self.next_slide()
         self.play(FadeOut(title), FadeOut(subtitle))
 
@@ -69,7 +135,7 @@ class PubQuiz(Slide):
             round_data["round_title"],
             wrap_width=34,
             font_size=54,
-            color="#eebbc3",
+            color=THEME["accent_color"],
             weight=BOLD,
         )
         self.play(Write(r_title))
@@ -87,7 +153,7 @@ class PubQuiz(Slide):
             f"End of {round_data['round_title']}!\nReady for the answers?",
             wrap_width=40,
             font_size=44,
-            color="#fffffe",
+            color=THEME["text_color"],
             weight=BOLD,
             line_spacing=1.3,
         )
@@ -103,30 +169,31 @@ class PubQuiz(Slide):
         q_type = item.get("type", "text")
         media_path = item.get("media", "")
 
-        # Center text-only questions vertically; push media questions to the top
+        # Extra top buffer (1.35) leaves clean breathing room for top corner logos
         if q_type == "text":
             q_text = make_wrapped_paragraph(
                 item["q"],
                 wrap_width=46,
                 font_size=42,
-                color="#fffffe",
+                color=THEME["text_color"],
             )
             q_text.move_to(ORIGIN)
         else:
             q_text = make_wrapped_paragraph(
                 item["q"],
-                wrap_width=54,
+                wrap_width=50,
+                max_screen_width=10.5,  # Narrower width so top lines never touch corner logos
                 font_size=36,
-                color="#fffffe",
+                color=THEME["text_color"],
             )
-            q_text.to_edge(UP, buff=0.8)
+            q_text.to_edge(UP, buff=1.15)
 
         elements = [q_text]
 
-        # Image Questions (dynamically sized to fit below wrapped question text)
+        # Image Questions
         if q_type == "image" and media_path and Path(media_path).exists():
             img = ImageMobject(media_path)
-            available_height = max(2.5, 6.2 - q_text.height)
+            available_height = max(2.4, 5.8 - q_text.height)
             img.scale_to_fit_height(available_height)
             if img.width > 11.5:
                 img.scale_to_fit_width(11.5)
@@ -138,7 +205,7 @@ class PubQuiz(Slide):
             badge = Text(
                 f"▶ Play {q_type.upper()} clip below",
                 font_size=26,
-                color="#eebbc3",
+                color=THEME["accent_color"],
             )
             badge.next_to(q_text, DOWN, buff=0.6)
             elements.append(badge)
@@ -153,29 +220,30 @@ class PubQuiz(Slide):
     def show_answer_slide(self, item):
         q_small = make_wrapped_paragraph(
             item["q"],
-            wrap_width=64,
+            wrap_width=56,
+            max_screen_width=10.5,
             font_size=28,
-            color="#b8c1ec",
+            color=THEME["muted_color"],
         )
-        q_small.to_edge(UP, buff=0.9)
+        q_small.to_edge(UP, buff=1.15)
 
         ans_text = make_wrapped_paragraph(
             f"Answer: {item['a']}",
             wrap_width=42,
             max_screen_width=10.5,
             font_size=40,
-            color="#eebbc3",
+            color=THEME["accent_color"],
             weight=BOLD,
         )
 
-        # Resize the answer box dynamically to fit multi-line answers
         box_height = max(2.0, ans_text.height + 0.9)
         ans_box = RoundedRectangle(
             corner_radius=0.2,
             width=11.2,
             height=box_height,
-            color="#eebbc3",
-            fill_opacity=0.15,
+            color=THEME["accent_color"],
+            fill_color=THEME["bg_color"],
+            fill_opacity=0.75,  # Slightly darker fill so answers pop over background images
         )
         ans_text.move_to(ans_box.get_center())
 
