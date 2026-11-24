@@ -20,6 +20,7 @@ from manim_slides import Slide
 from quiz_media import get_answer_media, get_media_slide_map, get_question_media
 
 QUESTIONS_FILE = "questions.json"
+MEDIA_FADE_SECONDS = 1
 
 # Use "question_media" and optionally "answer_media" for image, audio, or video
 # files. Types are inferred from extensions; answers reuse question media by default.
@@ -236,7 +237,7 @@ class PubQuiz(Slide):
 
         self.play(FadeIn(q_text))
         if len(elements) > 1:
-            self.play(*[FadeIn(el) for el in elements[1:]])
+            self.play(*[FadeIn(el) for el in elements[1:]], run_time=MEDIA_FADE_SECONDS)
 
         self.next_slide()
         self.play(*[FadeOut(el) for el in elements])
@@ -293,7 +294,7 @@ class PubQuiz(Slide):
             answer_image.next_to(ans_group, DOWN, buff=0.3)
 
         self.play(FadeIn(q_small))
-        self.play(GrowFromCenter(ans_group))
+        self.play(GrowFromCenter(ans_group), run_time=MEDIA_FADE_SECONDS)
         if answer_image is not None:
             self.play(FadeIn(answer_image))
         self.next_slide()
@@ -360,19 +361,36 @@ def build_html_with_media(html_file="pub_quiz.html"):
         align-items: center;
         justify-content: center;
         pointer-events: none;
+        opacity: 0;
     "></div>
     <script>
       (function() {{
-        const AUTOPLAY_DELAY_MS = 10000; // Delay in milliseconds (2000 = 2 seconds)
+        const AUTOPLAY_DELAY_MS = 10000;
+        const FADE_SECONDS = {MEDIA_FADE_SECONDS};
         const mediaMap = {json.dumps(js_media_map)};
         const overlay = document.getElementById('quiz-media-overlay');
         let playTimer = null;
+        let fadeFrame = null;
+        let backgroundVideo = null;
+        let backgroundErrorHandler = null;
 
         function updateMediaOverlay(slideIndex) {{
           if (playTimer) {{
             clearTimeout(playTimer);
             playTimer = null;
           }}
+          if (fadeFrame !== null) {{
+            cancelAnimationFrame(fadeFrame);
+            fadeFrame = null;
+          }}
+          if (backgroundVideo && backgroundErrorHandler) {{
+            backgroundVideo.removeEventListener('error', backgroundErrorHandler);
+          }}
+          backgroundVideo = null;
+          backgroundErrorHandler = null;
+          const previousMedia = document.getElementById('quiz-active-media');
+          if (previousMedia) previousMedia.pause();
+          overlay.style.opacity = '0';
           overlay.innerHTML = '';
           const item = mediaMap[slideIndex];
           if (!item) {{
@@ -408,6 +426,44 @@ def build_html_with_media(html_file="pub_quiz.html"):
           const mediaEl = document.getElementById('quiz-active-media');
           if (mediaEl) {{
             mediaEl.src = item.media;
+            mediaEl.style.pointerEvents = 'none';
+
+            const background = Reveal.getSlideBackground(slideIndex);
+            backgroundVideo = background && background.querySelector('video');
+            if (backgroundVideo) {{
+              const video = backgroundVideo;
+              function updateFade() {{
+                const duration = video.duration;
+                if (Number.isFinite(duration) && duration > 0) {{
+                  const progress = Math.max(0, Math.min(1,
+                    (video.currentTime - Math.max(0, duration - FADE_SECONDS)) / FADE_SECONDS
+                  ));
+                  overlay.style.opacity = String(progress);
+                  mediaEl.style.pointerEvents = progress >= 1 ? 'auto' : 'none';
+                  if (progress >= 1 || video.ended) {{
+                    overlay.style.opacity = '1';
+                    mediaEl.style.pointerEvents = 'auto';
+                    fadeFrame = null;
+                    return;
+                  }}
+                }}
+                fadeFrame = requestAnimationFrame(updateFade);
+              }}
+              backgroundErrorHandler = () => {{
+                console.warn('Slide animation failed to load; showing media controls.');
+                if (fadeFrame !== null) cancelAnimationFrame(fadeFrame);
+                fadeFrame = null;
+                overlay.style.opacity = '1';
+                mediaEl.style.pointerEvents = 'auto';
+              }};
+              video.addEventListener('error', backgroundErrorHandler, {{ once: true }});
+              if (video.error) backgroundErrorHandler();
+              else updateFade();
+            }} else {{
+              console.warn('Slide animation not found; showing media controls.');
+              overlay.style.opacity = '1';
+              mediaEl.style.pointerEvents = 'auto';
+            }}
             playTimer = setTimeout(() => {{
               mediaEl.play().catch(err => {{
                 console.warn('Browser blocked autoplay until user interacts with the page:', err);
