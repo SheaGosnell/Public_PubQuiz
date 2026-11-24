@@ -4,6 +4,8 @@ import textwrap
 from pathlib import Path
 import numpy as np
 from PIL import Image
+import html
+import re
 
 # Compatibility patch for Manim 0.21.0 + Pillow >= 11.0.0
 _orig_fromarray = Image.fromarray
@@ -300,6 +302,14 @@ def build_html_with_media(html_file="pub_quiz.html"):
     # 3. Read generated HTML and inspect actual <section> count
     html_path = Path(html_file)
     content = html_path.read_text(encoding="utf-8")
+    safe_title = html.escape(quiz_data["title"])
+    content = re.sub(
+        r"<title>.*?</title>",
+        f"<title>{safe_title}</title>",
+        content,
+        count=1,
+        flags=re.DOTALL,
+    )
 
     # Collect all media questions in order
     media_questions = [
@@ -323,7 +333,6 @@ def build_html_with_media(html_file="pub_quiz.html"):
 
     # Count actual leaf <section> slides in Reveal.js HTML
     # (manim-slides generates 1 <section data-background-video=...> per next_slide())
-    import re
     sections = list(re.finditer(r"<section\b[^>]*>", content))
     total_html_slides = len(sections)
     total_logical_slides = slide_idx
@@ -341,28 +350,70 @@ def build_html_with_media(html_file="pub_quiz.html"):
 
     # Inject a floating overlay outside .slides controlled by Reveal.on('slidechanged')
     overlay_code = f"""
-    <div id="quiz-media-overlay" style="display:none; position:fixed; bottom:45px; left:50%; transform:translateX(-50%); z-index:99999; text-align:center;"></div>
+    <div id="quiz-media-overlay" style="
+        display: none;
+        position: fixed;
+        top: 26vh;
+        bottom: 5vh;
+        left: 6vw;
+        right: 6vw;
+        z-index: 99999;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+    "></div>
     <script>
       (function() {{
+        const AUTOPLAY_DELAY_MS = 10000; // Delay in milliseconds (2000 = 2 seconds)
         const mediaMap = {json.dumps(js_media_map)};
         const overlay = document.getElementById('quiz-media-overlay');
+        let playTimer = null;
 
         function updateMediaOverlay(slideIndex) {{
+          if (playTimer) {{
+            clearTimeout(playTimer);
+            playTimer = null;
+          }}
           overlay.innerHTML = '';
           const item = mediaMap[slideIndex];
           if (!item) {{
             overlay.style.display = 'none';
             return;
           }}
-          overlay.style.display = 'block';
+          overlay.style.display = 'flex';
           if (item.type === 'audio') {{
-            overlay.innerHTML = `<audio controls preload="auto" style="width:480px; border-radius:30px; box-shadow:0 8px 25px rgba(0,0,0,0.5);">
+            overlay.innerHTML = `<audio id="quiz-active-media" controls preload="auto" style="
+                pointer-events: auto;
+                width: min(650px, 80%);
+                height: 64px;
+                border-radius: 32px;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+            ">
               <source src="${{item.media}}" type="audio/mpeg">
             </audio>`;
           }} else if (item.type === 'video') {{
-            overlay.innerHTML = `<video controls playsinline preload="auto" style="width:680px; max-height:420px; border-radius:12px; background:#000; box-shadow:0 10px 35px rgba(0,0,0,0.7);">
+            overlay.innerHTML = `<video id="quiz-active-media" controls playsinline preload="auto" style="
+                pointer-events: auto;
+                width: 100%;
+                height: 100%;
+                max-width: 100%;
+                max-height: 100%;
+                object-fit: contain;
+                border-radius: 14px;
+                background: #000;
+                box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+            ">
               <source src="${{item.media}}" type="video/mp4">
             </video>`;
+          }}
+
+          const mediaEl = document.getElementById('quiz-active-media');
+          if (mediaEl) {{
+            playTimer = setTimeout(() => {{
+              mediaEl.play().catch(err => {{
+                console.warn('Browser blocked autoplay until user interacts with the page:', err);
+              }});
+            }}, AUTOPLAY_DELAY_MS);
           }}
         }}
 
@@ -381,8 +432,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
 
     content = content.replace("</body>", f"{overlay_code}\n</body>", 1)
     html_path.write_text(content, encoding="utf-8")
-    print(f"Build complete! Mapped {len(js_media_map)} media slides (step={step}). Open {html_file} in your browser.")
-
+    print(f"Build complete! Mapped {len(js_media_map)} media slides (step={step})")
 
 
 if __name__ == "__main__":
