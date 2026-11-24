@@ -7,56 +7,46 @@
 		"questions": [
 		  {
 			"q": "1. What is the capital city of New Zealand?",
-			"a": "Wellington",
-			"type": "text"
+			"a": "Wellington"
 		  },
 		  {
 			"q": "2. Name the landmark shown in this photo:",
 			"a": "Hobbiton (Matamata)",
-			"type": "image",
-			"media": "assets/placeholder.png"
+			"question_media": "assets/placeholder.png"
 		  },
 		  {
 			"q": "3. Listen to the clip: Name this song and artist.",
 			"a": "Royals – Lorde",
-			"type": "audio",
-			"media": "assets/placeholder.mp3"
+			"question_media": "assets/placeholder.mp3"
 		  },
 		  {
 			"q": "4. Watch the clip: What movie is this scene from?",
 			"a": "Hunt for the Wilderpeople",
-			"type": "video",
-			"media": "assets/placeholder.mp4"
+			"question_media": "assets/placeholder.mp4"
 		  },
 		  {
 			"q": "5. Which native New Zealand bird is the world's only flightless parrot?",
-			"a": "Kākāpō",
-			"type": "text"
+			"a": "Kākāpō"
 		  },
 		  {
 			"q": "6. What year did Edmund Hillary and Tenzing Norgay reach the summit of Mount Everest?",
-			"a": "1953",
-			"type": "text"
+			"a": "1953"
 		  },
 		  {
 			"q": "7. In chemistry, what is the chemical symbol for gold?",
-			"a": "Au",
-			"type": "text"
+			"a": "Au"
 		  },
 		  {
 			"q": "8. Which planet in our solar system has the most moons?",
-			"a": "Saturn",
-			"type": "text"
+			"a": "Saturn"
 		  },
 		  {
 			"q": "9. Who painted the ceiling of the Sistine Chapel?",
-			"a": "Michelangelo",
-			"type": "text"
+			"a": "Michelangelo"
 		  },
 		  {
 			"q": "10. What is the longest river in New Zealand?",
-			"a": "Waikato River",
-			"type": "text"
+			"a": "Waikato River"
 		  }
 		]
 	  }

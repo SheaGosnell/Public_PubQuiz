@@ -17,8 +17,12 @@ Image.fromarray = _patched_fromarray
 
 from manim import *
 from manim_slides import Slide
+from quiz_media import get_answer_media, get_media_slide_map, get_question_media
 
 QUESTIONS_FILE = "questions.json"
+
+# Use "question_media" and optionally "answer_media" for image, audio, or video
+# files. Types are inferred from extensions; answers reuse question media by default.
 
 # ==========================================
 # 1. BRANDING & THEME CONFIGURATION
@@ -186,10 +190,9 @@ class PubQuiz(Slide):
             self.show_answer_slide(item)
 
     def show_question_slide(self, item):
-        q_type = item.get("type", "text")
-        media_path = item.get("media", "")
+        media_path, q_type = get_question_media(item)
 
-        if q_type == "text":
+        if q_type is None:
             q_text = make_wrapped_paragraph(
                 item["q"],
                 wrap_width=46,
@@ -209,7 +212,11 @@ class PubQuiz(Slide):
 
         elements = [q_text]
 
-        if q_type == "image" and media_path and Path(media_path).exists():
+        if q_type == "image":
+            if not Path(media_path).exists():
+                raise FileNotFoundError(
+                    f"Question image not found for {item['q']!r}: {media_path}"
+                )
             img = ImageMobject(media_path)
             available_height = max(2.4, 5.8 - q_text.height)
             img.scale_to_fit_height(available_height)
@@ -235,6 +242,8 @@ class PubQuiz(Slide):
         self.play(*[FadeOut(el) for el in elements])
 
     def show_answer_slide(self, item):
+        answer_media_path, answer_media_type = get_answer_media(item)
+
         q_small = make_wrapped_paragraph(
             item["q"],
             wrap_width=56,
@@ -266,30 +275,33 @@ class PubQuiz(Slide):
 
         ans_group = VGroup(ans_box, ans_text).next_to(q_small, DOWN, buff=0.8)
 
+        answer_image = None
+        if answer_media_type == "image":
+            image_path = Path(answer_media_path)
+            if not image_path.exists():
+                raise FileNotFoundError(
+                    f"Answer image not found for {item['q']!r}: {answer_media_path}"
+                )
+            answer_image = ImageMobject(str(image_path))
+            available_height = max(
+                0.5,
+                ans_group.get_bottom()[1] - (-config.frame_height / 2 + 0.8),
+            )
+            answer_image.scale_to_fit_height(available_height)
+            if answer_image.width > 11.5:
+                answer_image.scale_to_fit_width(11.5)
+            answer_image.next_to(ans_group, DOWN, buff=0.3)
+
         self.play(FadeIn(q_small))
         self.play(GrowFromCenter(ans_group))
+        if answer_image is not None:
+            self.play(FadeIn(answer_image))
         self.next_slide()
-        self.play(FadeOut(q_small), FadeOut(ans_group))
+        fade_outs = [FadeOut(q_small), FadeOut(ans_group)]
+        if answer_image is not None:
+            fade_outs.append(FadeOut(answer_image))
+        self.play(*fade_outs)
 
-
-def get_media_slide_map(quiz_rounds):
-    """Maps exact 0-based slide indices to their audio/video items."""
-    slide_idx = 1  # Slide 0 is the main Title Slide
-    media_map = {}
-
-    for round_data in quiz_rounds:
-        slide_idx += 1  # Round Intro slide
-        questions = round_data["questions"]
-
-        for item in questions:
-            if item.get("type") in ("audio", "video") and item.get("media"):
-                media_map[slide_idx] = item
-            slide_idx += 1
-
-        slide_idx += 1  # Round Intermission slide
-        slide_idx += len(questions)  # Answer slides
-
-    return media_map
 
 def build_html_with_media(html_file="pub_quiz.html"):
     quiz_data = load_quiz_data()
@@ -311,25 +323,15 @@ def build_html_with_media(html_file="pub_quiz.html"):
         flags=re.DOTALL,
     )
 
-    # Collect all media questions in order
-    media_questions = [
-        item
-        for round_data in quiz_data["rounds"]
-        for item in round_data["questions"]
-        if item.get("type") in ("audio", "video") and item.get("media")
-    ]
-
-    # Map logical slide numbers (0-based) to media items
+    # Map logical slide numbers (0-based) to question and answer media
     slide_idx = 1  # 0 = Title slide
-    logical_media_map = {}
     for round_data in quiz_data["rounds"]:
         slide_idx += 1  # Round intro
-        for item in round_data["questions"]:
-            if item.get("type") in ("audio", "video") and item.get("media"):
-                logical_media_map[slide_idx] = item
-            slide_idx += 1
+        slide_idx += len(round_data["questions"])
         slide_idx += 1  # Intermission
-        slide_idx += len(round_data["questions"])  # Answers
+        slide_idx += len(round_data["questions"])  # Answer slides
+
+    logical_media_map = get_media_slide_map(quiz_data["rounds"])
 
     # Count actual leaf <section> slides in Reveal.js HTML
     # (manim-slides generates 1 <section data-background-video=...> per next_slide())
@@ -343,10 +345,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
     js_media_map = {}
     for logical_idx, item in logical_media_map.items():
         actual_idx = logical_idx * step
-        js_media_map[actual_idx] = {
-            "type": item["type"],
-            "media": item["media"],
-        }
+        js_media_map[actual_idx] = item
 
     # Inject a floating overlay outside .slides controlled by Reveal.on('slidechanged')
     overlay_code = f"""
@@ -381,6 +380,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
             return;
           }}
           overlay.style.display = 'flex';
+          overlay.style.top = item.answer ? '60vh' : '26vh';
           if (item.type === 'audio') {{
             overlay.innerHTML = `<audio id="quiz-active-media" controls preload="auto" style="
                 pointer-events: auto;
@@ -389,7 +389,6 @@ def build_html_with_media(html_file="pub_quiz.html"):
                 border-radius: 32px;
                 box-shadow: 0 10px 30px rgba(0,0,0,0.45);
             ">
-              <source src="${{item.media}}" type="audio/mpeg">
             </audio>`;
           }} else if (item.type === 'video') {{
             overlay.innerHTML = `<video id="quiz-active-media" controls playsinline preload="auto" style="
@@ -403,12 +402,12 @@ def build_html_with_media(html_file="pub_quiz.html"):
                 background: #000;
                 box-shadow: 0 12px 40px rgba(0,0,0,0.65);
             ">
-              <source src="${{item.media}}" type="video/mp4">
             </video>`;
           }}
 
           const mediaEl = document.getElementById('quiz-active-media');
           if (mediaEl) {{
+            mediaEl.src = item.media;
             playTimer = setTimeout(() => {{
               mediaEl.play().catch(err => {{
                 console.warn('Browser blocked autoplay until user interacts with the page:', err);
