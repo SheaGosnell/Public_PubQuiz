@@ -360,6 +360,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
         z-index: 99999;
         align-items: center;
         justify-content: center;
+        flex-direction: column;
         pointer-events: none;
         opacity: 0;
     "></div>
@@ -428,6 +429,47 @@ def build_html_with_media(html_file="pub_quiz.html"):
             mediaEl.src = item.media;
             mediaEl.style.pointerEvents = 'none';
 
+            function showControls() {{
+              if (fadeFrame !== null) cancelAnimationFrame(fadeFrame);
+              fadeFrame = null;
+              overlay.style.opacity = '1';
+              mediaEl.style.pointerEvents = 'auto';
+            }}
+
+            const notice = document.createElement('div');
+            notice.setAttribute('role', 'status');
+            notice.style.cssText = 'display:none; color:white; background:#333; padding:8px 12px; border-radius:6px; margin-top:8px; pointer-events:auto;';
+            overlay.appendChild(notice);
+
+            mediaEl.addEventListener('play', () => {{
+              if (playTimer !== null) {{
+                clearTimeout(playTimer);
+                playTimer = null;
+              }}
+              notice.style.display = 'none';
+            }});
+            mediaEl.addEventListener('error', () => {{
+              if (playTimer !== null) {{
+                clearTimeout(playTimer);
+                playTimer = null;
+              }}
+              showControls();
+              notice.textContent = 'Could not load this media. Check the file path and format.';
+              notice.style.display = 'block';
+              console.error('Could not load quiz media:', item.media, mediaEl.error);
+            }});
+
+            playTimer = setTimeout(() => {{
+              playTimer = null;
+              showControls();
+              mediaEl.play().catch(err => {{
+                if (document.getElementById('quiz-active-media') !== mediaEl) return;
+                notice.textContent = 'Autoplay failed. Press play to start the clip.';
+                notice.style.display = 'block';
+                console.warn('Quiz media autoplay failed:', err);
+              }});
+            }}, AUTOPLAY_DELAY_MS);
+
             const background = Reveal.getSlideBackground(slideIndex);
             backgroundVideo = background && background.querySelector('video');
             if (backgroundVideo) {{
@@ -441,9 +483,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
                   overlay.style.opacity = String(progress);
                   mediaEl.style.pointerEvents = progress >= 1 ? 'auto' : 'none';
                   if (progress >= 1 || video.ended) {{
-                    overlay.style.opacity = '1';
-                    mediaEl.style.pointerEvents = 'auto';
-                    fadeFrame = null;
+                    showControls();
                     return;
                   }}
                 }}
@@ -451,24 +491,15 @@ def build_html_with_media(html_file="pub_quiz.html"):
               }}
               backgroundErrorHandler = () => {{
                 console.warn('Slide animation failed to load; showing media controls.');
-                if (fadeFrame !== null) cancelAnimationFrame(fadeFrame);
-                fadeFrame = null;
-                overlay.style.opacity = '1';
-                mediaEl.style.pointerEvents = 'auto';
+                showControls();
               }};
               video.addEventListener('error', backgroundErrorHandler, {{ once: true }});
               if (video.error) backgroundErrorHandler();
               else updateFade();
             }} else {{
               console.warn('Slide animation not found; showing media controls.');
-              overlay.style.opacity = '1';
-              mediaEl.style.pointerEvents = 'auto';
+              showControls();
             }}
-            playTimer = setTimeout(() => {{
-              mediaEl.play().catch(err => {{
-                console.warn('Browser blocked autoplay until user interacts with the page:', err);
-              }});
-            }}, AUTOPLAY_DELAY_MS);
           }}
         }}
 
