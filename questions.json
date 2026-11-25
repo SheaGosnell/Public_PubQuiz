@@ -3,52 +3,130 @@
 	"subtitle": "December 2026",
 	"rounds": [
 	  {
-		"round_title": "Round 1: General Knowledge & Media",
+		"round_title": "Round 1: General Security Knowledge",
 		"questions": [
 		  {
-			"q": "1. What is the capital city of New Zealand?",
-			"a": "Wellington"
+			"q": "What do the letters CIA in the CIA Triad stand for?",
+			"a": "Confidentiality, Integrity, Avaliability",
+			"question_media": "assets/CIA_Question.png",
+			"answer_media": "assets/CIA_Answer.png"
 		  },
 		  {
-			"q": "2. Name the landmark shown in this photo:",
-			"a": "Hobbiton (Matamata)",
-			"question_media": "assets/placeholder.png"
+			"q": "What type of cyberattack involves attempting many password combinations to gain unauthorized access?",
+			"a": "Brute force attack"
 		  },
 		  {
-			"q": "3. Listen to the clip: Name this song and artist.",
-			"a": "Royals – Lorde",
-			"question_media": "assets/placeholder.mp3"
+			"q": "What is the name of the malware that encrypts a victim's files and demands payment for their release?",
+			"a": "Ransomware"
 		  },
 		  {
-			"q": "4. Watch the clip: What movie is this scene from?",
-			"a": "Hunt for the Wilderpeople",
-			"question_media": "assets/placeholder.mp4"
+			"q": "What are the four common risk treatment options defined in ISO 31000 and ISO 27001?",
+			"a": "Accept, Avoid, Mitigate, Transfer"
 		  },
 		  {
-			"q": "5. Which native New Zealand bird is the world's only flightless parrot?",
-			"a": "Kākāpō"
+			"q": "What is the term for a previously unknown software vulnerability that attackers exploit before a fix is available?",
+			"a": "Zero-day vulnerability"
 		  },
 		  {
-			"q": "6. What year did Edmund Hillary and Tenzing Norgay reach the summit of Mount Everest?",
-			"a": "1953"
+			"q": "Which cybersecurity conference, first held in Las Vegas in 1993, is one of the world's largest hacker gatherings?",
+			"a": "DEF CON"
 		  },
 		  {
-			"q": "7. In chemistry, what is the chemical symbol for gold?",
-			"a": "Au"
+			"q": "What does the acronym 'OWASP' stand for?",
+			"a": "Open Worldwide Application Security Project"
 		  },
 		  {
-			"q": "8. Which planet in our solar system has the most moons?",
-			"a": "Saturn"
+			"q": "Which cryptographic algorithm was developed by Rivest, Shamir, and Adleman and is commonly used for public-key encryption?",
+			"a": "RSA"
 		  },
 		  {
-			"q": "9. Who painted the ceiling of the Sistine Chapel?",
-			"a": "Michelangelo"
+			"q": "Which MITRE framework is commonly used to map cyber attacker behaviour?",
+			"a": "MITRE ATT&CK",
+			"type": "text"
 		  },
 		  {
-			"q": "10. What is the longest river in New Zealand?",
-			"a": "Waikato River"
+		    "q": "What technology is commonly used in critical infrastructure environments to permit monitoring data to leave an OT network while preventing traffic from returning?",
+		    "a": "Data diode"
+		  }
+		]
+	  },
+	  {
+	    "round_title": "Round 2: Hacker Media",
+		"questions": [
+		  {
+		    "q": "Which tv series features two rival AIs predicting and responding to crime?",
+		    "a": "Person of Interest",
+			"question_media": "assets/RivalAI_Question.png",
+			"answer_media": "assets/RivalAI_Answer.png"
+		  },
+		  {
+			"q": "In the movie Sneakers, what breakthrough device are the protagonists pursuing?",
+			"a": "A universal encryption-breaking black box",
+			"question_media": "assets/Sneakers_Question.png",
+			"answer_media": "assets/Sneakers_Answer.png"
+		  },
+		  {
+			"q": "Which media series is set in a world where aggressive AI are contained behind a firewall called 'The Blackwall'?",
+			"a": "Cyberpunk",
+			"question_media": "assets/Blackwall_Question.png",
+			"answer_media": "assets/Blackwall_Answer.png"
+		  },
+		  {
+			"q": "What is the name of the 1999 novel by Neal Stephenson, which draws thematic parallels between wartime secrecy and modern information control?",
+			"a": "Cryptonomicon",
+			"question_media": "assets/Stephenson_Question.png",
+			"answer_media": "assets/Stephenson_Answer.png",
+			"Note": "Get copy of cover, and remove the title"
+		  },
+		  {
+		    "q": "Which TV series features this scene, where two people operate one keyboard?",
+		    "a": "NCIS",
+			"question_media": "assets/Keyboard_Question.mp4",
+			"answer_media": "assets/Keyboard_Answer.mp4",
+			"Note": "Get scene from here, remove audio that says 'NCIS', and convert to MP4 https://www.youtube.com/watch?v=kl6rsi7BEtk"
+		  },
+		  {
+			"q": "What are the four missing words from the following quote from a 1979 IBM Training Manual?",
+			"a": "Held Accountable, Management Decision",
+			"question_media": "assets/IBM_Question.jpg",
+			"answer_media": "assets/IBM_Answer.jpg",
+			"Note": "Pixelate out the words from the quote image for the question"
+		  },
+		  {
+			"q": "",
+			"a": ""
+		  },
+		  {
+			"q": "",
+			"a": ""
+		  },
+		  {
+			"q": "",
+			"a": ""
+		  },
+		  {
+			"q": "",
+			"a": ""
+		  }
+		]
+	  },
+	  {
+		"round_title": "Round 3: Famous Incidents",
+		"questions": [
+		  {
+			"q": "",
+			"a": ""
+		  }
+		]
+	  },
+	  {
+		"round_title": "Round 4: CTF Concepts",
+		"questions": [
+		  {
+			"q": "",
+			"a": ""
 		  }
 		]
 	  }
-	]
+    ]
 }

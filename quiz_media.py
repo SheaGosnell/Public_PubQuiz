@@ -33,7 +33,16 @@ def get_media(item, field):
             f"Cannot determine {field} type from {path!r} "
             f"for {item['q']!r}; use a supported file extension."
         )
-    return path, media_type
+    if Path(path).exists():
+        return path, media_type
+    else:
+        if media_type == "image":
+            return "assets/placeholder.png", "image"
+        elif media_type == "audio":
+            return "assets/placeholder.mp3", "audio"
+        elif media_type == "video":
+            return "assets/placeholder.mp4", "video"
+    return None,None
 
 
 def get_answer_media(item):

@@ -21,6 +21,9 @@ from quiz_media import get_answer_media, get_media_slide_map, get_question_media
 
 QUESTIONS_FILE = "questions.json"
 MEDIA_FADE_SECONDS = 1
+MEDIA_VBUFF = 0.2
+
+SLIDE_METADATA_FILE = "slide_metadata.json"
 
 # Use "question_media" and optionally "answer_media" for image, audio, or video
 # files. Types are inferred from extensions; answers reuse question media by default.
@@ -37,6 +40,7 @@ THEME = {
     "logo_height": 0.75,
     "logo_margin": 0.35,
     "accent_color": "#8c2d19",
+    "answer_color": "#00a82d",
     "text_color": "#1f2421",
     "muted_color": "#5c6760",
 }
@@ -48,6 +52,12 @@ def load_quiz_data(filepath=QUESTIONS_FILE):
         raise FileNotFoundError(f"Could not find {filepath}. Make sure it is in the same directory.")
     with path.open("r", encoding="utf-8") as f:
         data = json.load(f)
+        rounds = data.get("rounds", [])
+
+    # Auto-number questions within each round
+    for round_data in rounds:
+        for idx, question in enumerate(round_data.get("questions", []), start=1):
+            question["q"] = f"{idx}. {question['q']}"
     return {
         "title": data.get("title", "PUB QUIZ NIGHT"),
         "subtitle": data.get("subtitle", "Grab a pen and team sheet!"),
@@ -61,8 +71,7 @@ def make_wrapped_paragraph(
     max_screen_width=12.2,
     font_size=38,
     color=THEME["text_color"],
-    weight=NORMAL,
-    line_spacing=1.25,
+    weight=NORMAL
 ):
     """Wraps long strings cleanly across lines and scales down if still too wide."""
     wrapped_lines = []
@@ -70,14 +79,22 @@ def make_wrapped_paragraph(
         lines = textwrap.wrap(paragraph, width=wrap_width)
         wrapped_lines.extend(lines if lines else [""])
 
-    mob = Paragraph(
-        *wrapped_lines,
-        font_size=font_size,
-        color=color,
-        weight=weight,
-        alignment="center",
-        line_spacing=line_spacing,
-    )
+    lines = VGroup(*[
+        Text(
+            line,
+            font_size=font_size,
+            color=color,
+            weight=weight,
+        )
+        for line in wrapped_lines
+    ])
+
+    lines.arrange(DOWN, center=True, buff=font_size * 0.005)
+
+    for line in lines:
+        line.move_to([0, line.get_y(), 0])
+
+    mob = lines
 
     if mob.width > max_screen_width:
         mob.scale_to_fit_width(max_screen_width)
@@ -87,6 +104,20 @@ def make_wrapped_paragraph(
 
 class PubQuiz(Slide):
     skip_reversing = True
+
+    logical_slide_index = 0
+    slide_metadata = {}
+    def next_slide(self, *args, **kwargs):
+        result = super().next_slide(*args, **kwargs)
+        self.logical_slide_index += 1
+        return result
+    def record_media_position(self, previous_element):
+        media_top_vh = (
+                (config.frame_height / 2 - (previous_element.get_bottom()[1] - MEDIA_VBUFF))
+                / config.frame_height
+            ) * 100
+        self.slide_metadata.setdefault(self.logical_slide_index,{})["media_top_vh"] = round(media_top_vh, 1)
+
     def setup_branding(self):
         """Creates persistent background image and corner logos across all slides."""
         self.camera.background_color = ManimColor(THEME["bg_color"])
@@ -154,6 +185,17 @@ class PubQuiz(Slide):
         # Loop through each round from JSON
         for round_data in quiz_data["rounds"]:
             self.run_round(round_data)
+        
+        # Write Metadata to a file for later use
+        Path(SLIDE_METADATA_FILE).write_text(
+            json.dumps(self.slide_metadata, indent=2),
+            encoding="utf-8",
+        )
+
+        print(
+            f"Wrote metadata for {len(self.slide_metadata)} slides "
+            f"to {SLIDE_METADATA_FILE}"
+        )
 
     def run_round(self, round_data):
         r_title = make_wrapped_paragraph(
@@ -179,8 +221,7 @@ class PubQuiz(Slide):
             wrap_width=40,
             font_size=44,
             color=THEME["text_color"],
-            weight=BOLD,
-            line_spacing=1.3,
+            weight=BOLD
         )
         self.play(FadeIn(intermission))
         self.next_slide()
@@ -219,26 +260,18 @@ class PubQuiz(Slide):
                     f"Question image not found for {item['q']!r}: {media_path}"
                 )
             img = ImageMobject(media_path)
-            available_height = max(2.4, 5.8 - q_text.height)
+            available_height = q_text.get_bottom()[1] - ((-config.frame_height / 2) + MEDIA_VBUFF + 0.2)
             img.scale_to_fit_height(available_height)
             if img.width > 11.5:
                 img.scale_to_fit_width(11.5)
-            img.next_to(q_text, DOWN, buff=0.45)
+            img.next_to(q_text, DOWN, buff=MEDIA_VBUFF)
             elements.append(img)
-
-        elif q_type in ("audio", "video"):
-            badge = Text(
-                f"▶ Play {q_type.upper()} clip below",
-                font_size=26,
-                color=THEME["accent_color"],
-            )
-            badge.next_to(q_text, DOWN, buff=0.6)
-            elements.append(badge)
 
         self.play(FadeIn(q_text))
         if len(elements) > 1:
             self.play(*[FadeIn(el) for el in elements[1:]], run_time=MEDIA_FADE_SECONDS)
 
+        self.record_media_position(q_text)
         self.next_slide()
         self.play(*[FadeOut(el) for el in elements])
 
@@ -258,23 +291,23 @@ class PubQuiz(Slide):
             f"Answer: {item['a']}",
             wrap_width=42,
             max_screen_width=10.5,
-            font_size=40,
-            color=THEME["accent_color"],
+            font_size=28,
+            color=THEME["answer_color"],
             weight=BOLD,
         )
 
-        box_height = max(2.0, ans_text.height + 0.9)
+        box_height = max(1.0, ans_text.height + 0.4)
         ans_box = RoundedRectangle(
             corner_radius=0.2,
             width=11.2,
             height=box_height,
-            color=THEME["accent_color"],
+            color=THEME["answer_color"],
             fill_color=THEME["bg_color"],
             fill_opacity=0.85,
         )
         ans_text.move_to(ans_box.get_center())
 
-        ans_group = VGroup(ans_box, ans_text).next_to(q_small, DOWN, buff=0.8)
+        ans_group = VGroup(ans_box, ans_text).next_to(q_small, DOWN, buff=0.2)
 
         answer_image = None
         if answer_media_type == "image":
@@ -284,19 +317,17 @@ class PubQuiz(Slide):
                     f"Answer image not found for {item['q']!r}: {answer_media_path}"
                 )
             answer_image = ImageMobject(str(image_path))
-            available_height = max(
-                0.5,
-                ans_group.get_bottom()[1] - (-config.frame_height / 2 + 0.8),
-            )
+            available_height = ans_group.get_bottom()[1] - ((-config.frame_height / 2) + MEDIA_VBUFF + 0.2)
             answer_image.scale_to_fit_height(available_height)
             if answer_image.width > 11.5:
                 answer_image.scale_to_fit_width(11.5)
-            answer_image.next_to(ans_group, DOWN, buff=0.3)
+            answer_image.next_to(ans_group, DOWN, buff=MEDIA_VBUFF)
 
         self.play(FadeIn(q_small))
         self.play(GrowFromCenter(ans_group), run_time=MEDIA_FADE_SECONDS)
         if answer_image is not None:
             self.play(FadeIn(answer_image))
+        self.record_media_position(ans_group)
         self.next_slide()
         fade_outs = [FadeOut(q_small), FadeOut(ans_group)]
         if answer_image is not None:
@@ -307,12 +338,19 @@ class PubQuiz(Slide):
 def build_html_with_media(html_file="pub_quiz.html"):
     quiz_data = load_quiz_data()
 
-    # 1. Render Manim Slides
+    # Render Manim Slides
     subprocess.run(["manim-slides", "render", __file__, "PubQuiz"], check=True)
-    # 2. Convert to Reveal.js HTML
+    # Convert to Reveal.js HTML
     subprocess.run(["manim-slides", "convert", "PubQuiz", html_file], check=True)
+    
+    # Read Slide Metadata
+    slide_metadata = json.loads(
+        Path(SLIDE_METADATA_FILE).read_text(
+            encoding="utf-8"
+        )
+    )
 
-    # 3. Read generated HTML and inspect actual <section> count
+    # Read generated HTML and inspect actual <section> count
     html_path = Path(html_file)
     content = html_path.read_text(encoding="utf-8")
     safe_title = html.escape(quiz_data["title"])
@@ -347,6 +385,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
     for logical_idx, item in logical_media_map.items():
         actual_idx = logical_idx * step
         js_media_map[actual_idx] = item
+        js_media_map[actual_idx]["media_top_vh"] = (slide_metadata.get(str(logical_idx), {}).get("media_top_vh", 26))
 
     # Inject a floating overlay outside .slides controlled by Reveal.on('slidechanged')
     overlay_code = f"""
@@ -366,7 +405,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
     "></div>
     <script>
       (function() {{
-        const AUTOPLAY_DELAY_MS = 10000;
+        const AUTOPLAY_DELAY_MS = 7000;
         const FADE_SECONDS = {MEDIA_FADE_SECONDS};
         const mediaMap = {json.dumps(js_media_map)};
         const overlay = document.getElementById('quiz-media-overlay');
@@ -399,7 +438,8 @@ def build_html_with_media(html_file="pub_quiz.html"):
             return;
           }}
           overlay.style.display = 'flex';
-          overlay.style.top = item.answer ? '60vh' : '26vh';
+          overlay.style.top = item.media_top_vh + "vh";
+          overlay.style.bottom = "1vh"
           if (item.type === 'audio') {{
             overlay.innerHTML = `<audio id="quiz-active-media" controls preload="auto" style="
                 pointer-events: auto;
@@ -412,11 +452,11 @@ def build_html_with_media(html_file="pub_quiz.html"):
           }} else if (item.type === 'video') {{
             overlay.innerHTML = `<video id="quiz-active-media" controls playsinline preload="auto" style="
                 pointer-events: auto;
-                width: 100%;
+                width: auto;
                 height: 100%;
                 max-width: 100%;
                 max-height: 100%;
-                object-fit: contain;
+                object-fit: cover;
                 border-radius: 14px;
                 background: #000;
                 box-shadow: 0 12px 40px rgba(0,0,0,0.65);
