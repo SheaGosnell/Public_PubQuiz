@@ -56,11 +56,15 @@
 		  {
 			"q": "Which MITRE framework is commonly used to map cyber attacker behaviour?",
 			"a": "MITRE ATT&CK",
-			"type": "text"
+			"type": "text",
+			"question_media": "assets/MitreMatrix.png",
+			"answer_media": "assets/MitreMatrix.png"
 		  },
 		  {
 		    "q": "What technology is commonly used in critical infrastructure environments to permit monitoring data to leave an OT network while preventing traffic from returning?",
-		    "a": "Data diode"
+		    "a": "Data diode",
+			"question_media": "assets/OneWay_Question.png",
+			"answer_media": "assets/OneWay_Answer.png"
 		  }
 		]
 	  },
