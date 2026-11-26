@@ -114,16 +114,22 @@
 			"answer_media": "assets/GhostWires_Answer.jpg"
 		  },
 		  {
-			"q": "",
-			"a": ""
+			"q": "Which Ubisoft game series allows players to hack traffic lights, security cameras, and city infrastructure?",
+			"a": "Watch Dogs",
+			"question_media": "assets/InfraGame_Question.jpg",
+			"answer_media": "assets/InfraGame_Answer.jpg"
 		  },
 		  {
-			"q": "",
-			"a": ""
+			"q": "In the 1983 film War Games, Which game is referred to with the statement: 'A strange game. The only winning move is not to play.'",
+			"a": "Global Thermonuclear War",
+			"question_media": "assets/Wargames_Question.png",
+			"answer_media": "assets/Wargames_Answer.jpg"
 		  },
 		  {
-			"q": "",
-			"a": ""
+			"q": "Which 1995 animated film inspired many visual elements of The Matrix?",
+			"a": "Ghost in the Shell",
+			"question_media": "assets/Matrix_Question.jpg",
+			"answer_media": "assets/Matrix_Answer.jpg"
 		  }
 		]
 	  },
