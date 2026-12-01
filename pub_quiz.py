@@ -62,6 +62,7 @@ def load_quiz_data(filepath=QUESTIONS_FILE):
         "title": data.get("title", "PUB QUIZ NIGHT"),
         "subtitle": data.get("subtitle", "Grab a pen and team sheet!"),
         "rounds": data.get("rounds", []),
+        "tiebreakers": data.get("tiebreakers",[]),
     }
 
 
@@ -185,19 +186,74 @@ class PubQuiz(Slide):
         # Loop through each round from JSON
         for round_data in quiz_data["rounds"]:
             self.run_round(round_data)
+            
+        # tally Slide (pulled from questions.json)
+        tally = make_wrapped_paragraph(
+            'Tallying Points',
+            wrap_width=24,
+            max_screen_width=11.0,
+            font_size=72,
+            color=THEME["accent_color"],
+            weight=BOLD,
+        )
+        subtally = make_wrapped_paragraph(
+            'Please stand by for results',
+            wrap_width=46,
+            max_screen_width=11.0,
+            font_size=32,
+            color=THEME["muted_color"],
+        )
+
+        tally_group = VGroup(tally, subtally).arrange(DOWN, buff=0.5).move_to(ORIGIN)
+
+        tally_anims = [FadeIn(tally, shift=UP), FadeIn(subtally)]
+
+        self.play(*tally_anims)
+        self.next_slide()
+        self.play(FadeOut(tally_group))
+        
+        # Run additional rounds for each tiebreaker question
+        count = 1
+        for question in quiz_data["tiebreakers"]:
+            round_data = {"round_title":f"Tiebreaker {count}","questions":[question]}
+            self.run_round(round_data, skip_intermission=True)
+            count = count + 1
         
         # Write Metadata to a file for later use
         Path(SLIDE_METADATA_FILE).write_text(
             json.dumps(self.slide_metadata, indent=2),
             encoding="utf-8",
         )
+        
+        # Outro Slide (pulled from questions.json)
+        outro = make_wrapped_paragraph(
+            'That\'s All Folks',
+            wrap_width=24,
+            max_screen_width=11.0,
+            font_size=72,
+            color=THEME["accent_color"],
+            weight=BOLD,
+        )
+        suboutro = make_wrapped_paragraph(
+            'Thank you for playing',
+            wrap_width=46,
+            max_screen_width=11.0,
+            font_size=32,
+            color=THEME["muted_color"],
+        )
+
+        outro_group = VGroup(outro, suboutro).arrange(DOWN, buff=0.5).move_to(ORIGIN)
+
+        outro_anims = [FadeIn(outro, shift=UP), FadeIn(suboutro)]
+
+        self.play(*outro_anims)
 
         print(
             f"Wrote metadata for {len(self.slide_metadata)} slides "
             f"to {SLIDE_METADATA_FILE}"
         )
 
-    def run_round(self, round_data):
+    def run_round(self, round_data, skip_intermission=False):
         r_title = make_wrapped_paragraph(
             round_data["round_title"],
             wrap_width=34,
@@ -216,16 +272,17 @@ class PubQuiz(Slide):
             self.show_question_slide(item)
 
         # --- INTERMISSION SLIDE ---
-        intermission = make_wrapped_paragraph(
-            f"End of {round_data['round_title']}!\nReady for the answers?",
-            wrap_width=40,
-            font_size=44,
-            color=THEME["text_color"],
-            weight=BOLD
-        )
-        self.play(FadeIn(intermission))
-        self.next_slide()
-        self.play(FadeOut(intermission))
+        if not skip_intermission:
+            intermission = make_wrapped_paragraph(
+                f"End of {round_data['round_title']}!\nReady for the answers?",
+                wrap_width=40,
+                font_size=44,
+                color=THEME["text_color"],
+                weight=BOLD
+            )
+            self.play(FadeIn(intermission))
+            self.next_slide()
+            self.play(FadeOut(intermission))
 
         # --- PHASE B: REVEAL ALL ANSWERS FOR THE ROUND ---
         for item in questions:

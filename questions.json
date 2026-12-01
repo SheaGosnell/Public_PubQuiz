@@ -1,6 +1,16 @@
 {
     "title": "ISIG Quiz",
     "subtitle": "December 2026",
+	"tiebreakers": [
+	  {
+		"q":"In which year was the NZ National CyberSecurity Center established?",
+		"a":"2011"
+	  },
+	  {
+		"q":"In which year was OWASP founded?",
+		"a":"2001"
+	  }
+	],
     "rounds": [
       {
         "round_title": "Round 1: General Security Knowledge",
@@ -139,14 +149,14 @@
           {
             "q": "What was the name of the 2010 malware that targeted Iranian nuclear facilities?",
             "a": "Stuxnet",
-            "question_media": "assets/Iran_Question.png",
-            "answer_media": "assets/Iran_Answer.png"
+            "question_media": "assets/Natanz.jpg",
+            "answer_media": "assets/Natanz.jpg"
           },
           {
-            "q": "Which Apache logging framework vulnerability created a global security emergency in 2021?",
-            "a": "Log4Shell",
-            "question_media": "assets/Minecraft_Question.png",
-            "answer_media": "assets/Minecraft_Answer.png"
+            "q": "Which Apache framework had a vulnerability which a global security emergency in 2021?",
+            "a": "Log4j",
+            "question_media": "assets/Minecraft.jpg",
+            "answer_media": "assets/Minecraft.jpg"
           },
           {
             "q": "Which botnet, discovered in 2016, launched one of the largest DDoS attacks in history using IoT devices?",
@@ -157,44 +167,44 @@
           {
             "q": "What was the smallest compromised private key value reported in the eMudhra incident?",
             "a": "4",
-            "question_media": "assets/eMudhra_Four_Question.png",
-            "answer_media": "assets/eMudhra_Four_Answer.png"
+            "question_media": "assets/eMudhra.png",
+            "answer_media": "assets/eMudhra.png"
           },
           {
             "q": "What was the name of ransomware outbreak, spread globally in May 2017, and attributed to North Koreas Lazarus Group?",
             "a": "WannaCry",
-            "question_media": "assets/WannaCry2_Question.png",
-            "answer_media": "assets/WannaCry2_Answer.png"
+            "question_media": "assets/Ransomware.jpg",
+            "answer_media": "assets/Ransomware.jpg"
           },
           {
             "q": "The month that saw PHP2Shell, Broccoli2Shell, GitLab RCE, and the eMudhra key incident became known as what?",
             "a": "Black October",
-            "question_media": "assets/BO_Month_Question.png",
-            "answer_media": "assets/BO_Month_Answer.png"
+            "question_media": "assets/Months.png",
+            "answer_media": "assets/Months.png"
           },
           {
             "q": "What name did TeamPCP give to their worm, which spread by compromising code repositories and publishing malicious packages?",
             "a": "Shai-Hulud",
-            "question_media": "assets/ShaiHulud_MITRE_Question.png",
-            "answer_media": "assets/ShaiHulud_MITRE_Answer.png"
+            "question_media": "assets/Sandworm.jpg",
+            "answer_media": "assets/Sandworm.jpg"
           },
           {
             "q": "What was the name of the worm that spread across the early Internet in 1988, leading to the first CFAA conviction?",
             "a": "Morris Worm",
-            "question_media": "assets/Morris_Name_Question.png",
-            "answer_media": "assets/Morris_Name_Answer.png"
+            "question_media": "assets/FirstWorm_Question.jpg",
+            "answer_media": "assets/FirstWorm_Answer.jpg"
           },
           {
             "q": "Which cybersecurity vendor's faulty update caused a global Windows outage in July 2024?",
             "a": "CrowdStrike",
-            "question_media": "assets/AnswerCS_1_Question.png",
-            "answer_media": "assets/AnswerCS_1_Answer.png"
+            "question_media": "assets/BSOD_Question.jpg",
+            "answer_media": "assets/BSOD_Answer.jpg"
           },
           {
             "q": "The ILOVEYOU worm spread primarily by sending itself through which medium?",
             "a": "Email",
-            "question_media": "assets/ILOVEYOU_Email_Question.png",
-            "answer_media": "assets/ILOVEYOU_Email_Answer.png"
+            "question_media": "assets/LoveWorm.jpg",
+            "answer_media": "assets/LoveWorm.jpg"
           }
         ]
       },
