@@ -6,6 +6,8 @@ import numpy as np
 from PIL import Image
 import html
 import re
+from team_sheets import generate_team_sheets
+from bundle_quiz import bundle_quiz_zip
 
 # Compatibility patch for Manim 0.21.0 + Pillow >= 11.0.0
 _orig_fromarray = Image.fromarray
@@ -398,7 +400,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
     # Render Manim Slides
     subprocess.run(["manim-slides", "render", __file__, "PubQuiz"], check=True)
     # Convert to Reveal.js HTML
-    subprocess.run(["manim-slides", "convert", "PubQuiz", html_file], check=True)
+    subprocess.run(["manim-slides", "convert", "--offline", "PubQuiz", html_file], check=True)
     
     # Read Slide Metadata
     slide_metadata = json.loads(
@@ -619,4 +621,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
 
 
 if __name__ == "__main__":
+    generate_team_sheets()
+    generate_team_sheets(output_filename="answer_key.pdf", quizmaster=True)
     build_html_with_media()
+    bundle_quiz_zip()

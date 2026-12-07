@@ -1,6 +1,7 @@
 {
     "title": "ISIG Quiz",
     "subtitle": "December 2026",
+	"jokers":0,
 	"tiebreakers": [
 	  {
 		"q":"In which year was the NZ National CyberSecurity Center established?",
