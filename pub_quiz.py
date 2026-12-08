@@ -621,7 +621,7 @@ def build_html_with_media(html_file="pub_quiz.html"):
 
 
 if __name__ == "__main__":
-    generate_team_sheets()
-    generate_team_sheets(output_filename="answer_key.pdf", quizmaster=True)
+    generate_team_sheets(theme=THEME)
+    generate_team_sheets(theme=THEME, output_filename="answer_key.pdf", quizmaster=True)
     build_html_with_media()
     bundle_quiz_zip()
